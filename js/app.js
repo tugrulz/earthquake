@@ -79,7 +79,7 @@
     document.getElementById("themeBtn").setAttribute("aria-label", t.theme);
     document.getElementById("themeBtn").title = t.theme;
     document.getElementById("playBtn").setAttribute("aria-label", playTimer ? t.pause : t.play);
-    document.getElementById("methodText").innerHTML = t.method(meta, fmtAuto);
+    document.getElementById("methodText").innerHTML = t.method(meta, fmt);
     buildMetricButtons();
   }
 
@@ -210,7 +210,10 @@
     }
     const m = state.metric;
     let items;
-    if (m === "hazard") items = COLORS.hazard.map((c, i) => [c, String(i + 1)]);
+    if (m === "hazard") {
+      const g = ["< 0,1", "0,1–0,2", "0,2–0,3", "0,3–0,4", "≥ 0,4"];
+      items = COLORS.hazard.map((c, i) => [c, `${i + 1} · ${state.lang === "tr" ? g[i] : g[i].replace(/,/g, ".")} g`]);
+    }
     else {
       const b = BREAKS[m];
       items = COLORS[m].map((c, i) => {
@@ -268,6 +271,14 @@
         <dt>${t.d_area}</dt><dd>${fmt(p.area_km2)} ${t.km2}</dd>
         <dt>${t.d_dens}</dt><dd>${fmt(p.density_pop)} ${t.perKm2}</dd>
       </dl>
+      <h3>${t.d_haz}</h3>
+      <dl class="kv">
+        <dt>${t.d_pga}</dt><dd>${fmt(p.pga_mean, 2)} g</dd>
+        <dt>${t.d_pgamax}</dt><dd>${fmt(p.pga_max, 2)} g</dd>
+        <dt>${t.d_cls}</dt><dd><span class="pill" style="background:${hz};color:${p.hazard_class >= 4 ? "#fff" : "#222"}">${p.hazard_class} / 5</span></dd>
+        <dt>${t.d_exp}</dt><dd>${fmt(p.exposure)}</dd>
+        <dt class="wide">${t.d_bi}</dt><dd class="wide"><span class="pill" style="background:${bi};color:${p.bi_h + p.bi_p >= 5 ? "#fff" : "#222"}">${t.biName(t.lvl[p.bi_h - 1], t.lvl[p.bi_p - 1])}</span></dd>
+      </dl>
       <h3>${t.d_seis}</h3>
       <dl class="kv">
         <dt>${t.d_n5}</dt><dd>${fmt(p.n5)}</dd>
@@ -276,9 +287,6 @@
         <dt>${t.d_n7}</dt><dd>${fmt(p.n7)}</dd>
         <dt>${t.d_max}</dt><dd>${p.max_mag != null ? `M${fmt(p.max_mag, 1)} · ${p.max_mag_date.slice(0, 4)}` : t.nodata}</dd>
         <dt>${t.d_sd}</dt><dd>${fmt(p.seis_density, 1)}</dd>
-        <dt>${t.d_cls}</dt><dd><span class="pill" style="background:${hz};color:${p.hazard_class >= 4 ? "#fff" : "#222"}">${p.hazard_class} / 5</span></dd>
-        <dt>${t.d_exp}</dt><dd>${fmt(p.exposure)}</dd>
-        <dt class="wide">${t.d_bi}</dt><dd class="wide"><span class="pill" style="background:${bi};color:${p.bi_h + p.bi_p >= 5 ? "#fff" : "#222"}">${t.biName(t.lvl[p.bi_h - 1], t.lvl[p.bi_p - 1])}</span></dd>
       </dl>
       <h3>${t.d_quakes}</h3>
       ${topN.length ? `<ul class="qlist">${topN.map((q) => {
@@ -295,7 +303,7 @@
     { key: "name", cls: "" },
     { key: "pop", cls: "", get: (p) => p.pop2025 },
     { key: "n5", cls: "col-opt", get: (p) => p.n5 },
-    { key: "dens", cls: "col-opt", get: (p) => p.seis_density },
+    { key: "dens", cls: "col-opt", get: (p) => p.pga_mean },
     { key: "cls", cls: "", get: (p) => p.hazard_class },
     { key: "exp", cls: "", get: (p) => p.exposure },
     { key: "max", cls: "col-opt", get: (p) => p.max_mag ?? -1 }
@@ -333,7 +341,7 @@
         <td><button type="button" class="rowbtn">${esc(p.name)}</button></td>
         <td>${fmt(p.pop2025)}</td>
         <td class="col-opt">${fmt(p.n5)}</td>
-        <td class="col-opt">${fmt(p.seis_density, 1)}</td>
+        <td class="col-opt">${fmt(p.pga_mean, 2)}</td>
         <td><span class="pill" style="background:${COLORS.hazard[p.hazard_class - 1]};color:${p.hazard_class >= 4 ? "#fff" : "#222"}">${p.hazard_class}</span></td>
         <td><span class="bar" style="width:${Math.max(2, 48 * p.exposure / maxExp)}px;background:${COLORS.exposure[4]}"></span>${compact(p.exposure)}</td>
         <td class="col-opt">${p.max_mag != null ? fmt(p.max_mag, 1) : t.nodata}</td>

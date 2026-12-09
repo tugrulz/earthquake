@@ -10,11 +10,15 @@ Outputs
   data/quakes.json          USGS M>=6 events since 1900 in the study box
   data/meta.json            sources, parameters, generation date
 
-Seismicity proxy (used because AFAD's 2018 hazard map could not be obtained as an
-open, downloadable dataset): for each province, count USGS ComCat M>=5 epicentres
-inside the province or within BUFFER_KM of its border, divided by the area of that
-buffered region -> events per 10,000 km^2. Provinces are then put into five
-quintile classes (1 = lowest observed density, 5 = highest).
+Hazard: AFAD Türkiye Deprem Tehlike Haritası (2018) parameter grid, downloaded from
+https://tdth.afad.gov.tr/downloads/parametre.xlsx into tools/raw/afad/. We use PGA (g)
+with a 10% probability of exceedance in 50 years (475-year return period), averaged
+over the 0.1-degree grid points inside each province (nearest point if none fall
+inside). Classes are absolute PGA bands matching AFAD's legend: <0.1, 0.1-0.2,
+0.2-0.3, 0.3-0.4, >=0.4 g -> classes 1..5.
+
+Observed seismicity (kept as a secondary metric): USGS ComCat M>=5 epicentres inside
+the province or within BUFFER_KM of its border, per 10,000 km^2 of that buffered area.
 """
 import datetime as dt
 import json
@@ -74,8 +78,24 @@ def classes(values, k):
     return [1 + sum(v > b for b in breaks) for v in values], breaks
 
 
+PGA_BANDS = [0.1, 0.2, 0.3, 0.4]  # g; class = 1 + number of bands reached
+
+
+def load_pga():
+    """AFAD grid rows -> list of (lon, lat, PGA 10%/50 yr in g)."""
+    import openpyxl
+    ws = openpyxl.load_workbook(RAW / "afad" / "parametre.xlsx", read_only=True).worksheets[0]
+    rows = ws.iter_rows(values_only=True)
+    head = [next(rows) for _ in range(3)]
+    assert "PGA" in head[0][2] and head[2][:2] == ("Boylam", "Enlem") and head[2][3].strip() == "% 10"
+    pts = [(r[0], r[1], r[3]) for r in rows if r[0] is not None and r[3] is not None]
+    assert len(pts) > 10000, len(pts)
+    return pts
+
+
 def main():
     DATA.mkdir(exist_ok=True)
+    pga_pts = load_pga()
     gj = json.loads((RAW / "tur_adm1.geojson").read_text(encoding="utf-8"))
     pop = json.loads((RAW / "population_2025.json").read_text(encoding="utf-8"))
     pop_by_key = {norm(k): (k, v) for k, v in pop.items()}
@@ -125,8 +145,20 @@ def main():
         p["max_mag_date"] = top["date"] if top else None
         p["density"] = round(p["n5"] / p["buf_km2"] * 1e4, 3)
 
-    hz, hz_breaks = classes([p["density"] for p in provs], 5)
-    h3, h3_breaks = classes([p["density"] for p in provs], 3)
+    from shapely.prepared import prep
+    grid = [(Point(to_laea(lon, lat)), v) for lon, lat, v in pga_pts]
+    for p in provs:
+        pg = prep(p["geom"])
+        vals = [v for pt, v in grid if pg.contains(pt)]
+        if not vals:  # very small province: nearest grid point
+            vals = [min(grid, key=lambda g: g[0].distance(p["geom"]))[1]]
+        p["pga_n"] = len(vals)
+        p["pga_mean"] = round(sum(vals) / len(vals), 3)
+        p["pga_max"] = round(max(vals), 3)
+
+    hz = [1 + sum(p["pga_mean"] >= b for b in PGA_BANDS) for p in provs]
+    hz_breaks = PGA_BANDS
+    h3, h3_breaks = classes([p["pga_mean"] for p in provs], 3)
     p3, p3_breaks = classes([p["pop2025"] for p in provs], 3)
     out = []
     for p, a, b, c in zip(provs, hz, h3, p3):
@@ -134,7 +166,8 @@ def main():
                         area_km2=round(p["area_km2"]), density_pop=round(p["pop2025"] / p["area_km2"], 1),
                         n5=p["n5"], n6=p["n6"], n7=p["n7"], n5_inside=p["n5_inside"],
                         max_mag=p["max_mag"], max_mag_date=p["max_mag_date"],
-                        seis_density=p["density"], hazard_class=a,
+                        seis_density=p["density"], pga_mean=p["pga_mean"], pga_max=p["pga_max"],
+                        pga_n=p["pga_n"], hazard_class=a,
                         exposure=p["pop2025"] * a, bi_h=b, bi_p=c, label=p["label"]))
     out.sort(key=lambda d: d["code"])
     (DATA / "provinces.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")),
@@ -168,6 +201,7 @@ def main():
 
     meta = dict(
         generated=dt.date.today().isoformat(), buffer_km=BUFFER_KM,
+        hazard_source="AFAD TDTH 2018, PGA 10%/50 yr", n_pga_points=len(pga_pts),
         n_events_m5=len(events), n_events_m6=len(big),
         hazard_breaks=hz_breaks, bi_hazard_breaks=h3_breaks, bi_pop_breaks=p3_breaks,
         total_pop=sum(p["pop2025"] for p in out),

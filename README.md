@@ -1,6 +1,6 @@
 # Deprem ve Nüfus / Earthquakes and Population
 
-An educational, bilingual (Turkish / English) map comparing observed seismicity and population across Türkiye's 81 provinces.
+An educational, bilingual (Turkish / English) map comparing earthquake hazard (AFAD) and population across Türkiye's 81 provinces.
 **Not an official risk assessment.** For official information see [AFAD](https://deprem.afad.gov.tr).
 
 Live: https://tugrulz.github.io/earthquake/
@@ -12,7 +12,7 @@ Live: https://tugrulz.github.io/earthquake/
 | Earthquakes M≥5 | USGS ComCat, FDSN event API | 1900–2026 | US public domain |
 | Province boundaries | geoBoundaries gbOpen TUR ADM1 (OpenStreetMap) | 2021 | CC BY-SA 2.0 / ODbL |
 
-The hazard indicator is an observed-seismicity proxy (M≥5 epicentres within a province or 50 km of it, per 10,000 km², in quintile classes), not AFAD's 2018 PGA hazard map. See the Method tab on the site.
+Hazard is the province-average PGA (10% in 50 years) from AFAD's 2018 Türkiye Earthquake Hazard Map parameter file (tdth.afad.gov.tr), in absolute classes (<0.1, 0.1–0.2, 0.2–0.3, 0.3–0.4, ≥0.4 g). Observed USGS seismicity is kept as a secondary metric. See the Method tab on the site.
 
 ## Rebuild
 ```

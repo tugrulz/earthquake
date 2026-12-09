@@ -1,17 +1,19 @@
 {
- "generated": "2026-11-24",
+ "generated": "2026-12-09",
  "buffer_km": 50,
+ "hazard_source": "AFAD TDTH 2018, PGA 10%/50 yr",
+ "n_pga_points": 14036,
  "n_events_m5": 1262,
  "n_events_m6": 118,
  "hazard_breaks": [
-  3.568,
-  5.726,
-  9.4,
-  13.944
+  0.1,
+  0.2,
+  0.3,
+  0.4
  ],
  "bi_hazard_breaks": [
-  5.005,
-  11.048
+  0.243,
+  0.347
  ],
  "bi_pop_breaks": [
   360423,
